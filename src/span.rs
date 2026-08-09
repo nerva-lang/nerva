@@ -1,9 +1,9 @@
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Default)]
 pub struct Span {
-    start: usize,
-    end: usize,
-    line: usize,
-    column: usize,
+    pub start: usize,
+    pub end: usize,
+    pub line: usize,
+    pub column: usize,
 }
 
 impl Span {
