@@ -38,22 +38,26 @@ impl<'a> Lexer<'a> {
     }
 
     fn next_token(&mut self) -> Option<Token> {
-        // Skip whitespace
+        // Skip whitespace & '//' comments
         while let Some(c) = self.peek() {
             if matches!(c, ' ' | '\t' | '\n' | '\r') {
                 self.advance();
-            } else if c == '/' {
-                if let Some('/') = self.peek_next() {
-                    // this loop will consume '//'
-                    while let Some((_, c)) = self.advance() {
-                        if c == '\n' {
-                            break;
-                        }
-                    }
-                }
-            } else {
-                break;
+                continue;
             }
+
+            if c == '/' && self.peek_next() == Some('/') {
+                self.advance();
+                self.advance();
+                while let Some(comment_char) = self.peek() {
+                    if comment_char == '\n' {
+                        break;
+                    }
+                    self.advance();
+                }
+                continue;
+            }
+
+            break;
         }
 
         let start_pos = self.pos;
@@ -217,7 +221,8 @@ mod tests {
 
     #[test]
     fn test_lex_v0_main_func() {
-        let source = r#"fn main() -> u32 {
+        let source = r#"// something
+fn main() -> u32 {
     return (10u32 + 20u32 == 30u32) + 0u8;
 }"#;
         let mut lxr = Lexer::new(source);
