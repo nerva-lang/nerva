@@ -45,16 +45,48 @@ impl<'a> Lexer<'a> {
                 continue;
             }
 
-            if c == '/' && self.peek_next() == Some('/') {
-                self.advance();
-                self.advance();
-                while let Some(comment_char) = self.peek() {
-                    if comment_char == '\n' {
-                        break;
+            if c == '/' {
+                match self.peek_next() {
+                    Some('/') => {
+                        self.advance();
+                        self.advance();
+                        while let Some(comment_char) = self.peek() {
+                            if comment_char == '\n' {
+                                break;
+                            }
+                            self.advance();
+                        }
+                        continue;
                     }
-                    self.advance();
+                    Some('*') => {
+                        self.advance();
+                        self.advance();
+                        let mut comment_depth = 1;
+
+                        while comment_depth > 0 {
+                            match self.peek() {
+                                Some('*') if self.peek_next() == Some('/') => {
+                                    self.advance();
+                                    self.advance();
+                                    comment_depth -= 1;
+                                }
+                                Some('/') if self.peek_next() == Some('*') => {
+                                    self.advance();
+                                    self.advance();
+                                    comment_depth += 1;
+                                }
+                                None => {
+                                    panic!("error, unterminated block comment");
+                                }
+                                _ => {
+                                    self.advance();
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                    _ => {}
                 }
-                continue;
             }
 
             break;
@@ -148,7 +180,9 @@ impl<'a> Lexer<'a> {
         }
 
         TokenKind::IntLit {
-            value: num.parse().expect(format!("error parsing int {}", num).as_str()),
+            value: num
+                .parse()
+                .expect(format!("error parsing int {}", num).as_str()),
             suffix: self.parse_type_suffix(),
         }
     }
@@ -205,10 +239,11 @@ impl<'a> Lexer<'a> {
 
         match suffix_str {
             Some(s) => match s {
-                "u8" | "u16" | "u32" | "u64" | "usize" |
-                "i8" | "i16" | "i32" | "i64" | "isize" => Some(s.to_string()),
+                "u8" | "u16" | "u32" | "u64" | "usize" | "i8" | "i16" | "i32" | "i64" | "isize" => {
+                    Some(s.to_string())
+                }
                 _ => panic!("invalid suffix: {}", s),
-            }
+            },
             None => None,
         }
     }
@@ -221,13 +256,16 @@ mod tests {
 
     #[test]
     fn test_lex_v0_main_func() {
-        let source = r#"// something
-fn main() -> u32 {
+        let source = r#"fn main() -> u32 {
     return (10u32 + 20u32 == 30u32) + 0u8;
 }"#;
         let mut lxr = Lexer::new(source);
 
-        let kinds = lxr.tokenize().iter().map(|t| t.kind.clone()).collect::<Vec<_>>();
+        let kinds = lxr
+            .tokenize()
+            .iter()
+            .map(|t| t.kind.clone())
+            .collect::<Vec<_>>();
 
         assert_eq!(
             kinds,
@@ -241,16 +279,55 @@ fn main() -> u32 {
                 TokenKind::LBrace,
                 TokenKind::Return,
                 TokenKind::LParen,
-                TokenKind::IntLit { value: 10, suffix: Some("u32".to_string()) },
+                TokenKind::IntLit {
+                    value: 10,
+                    suffix: Some("u32".to_string())
+                },
                 TokenKind::Plus,
-                TokenKind::IntLit { value: 20, suffix: Some("u32".to_string()) },
+                TokenKind::IntLit {
+                    value: 20,
+                    suffix: Some("u32".to_string())
+                },
                 TokenKind::EqEq,
-                TokenKind::IntLit { value: 30, suffix: Some("u32".to_string()) },
+                TokenKind::IntLit {
+                    value: 30,
+                    suffix: Some("u32".to_string())
+                },
                 TokenKind::RParen,
                 TokenKind::Plus,
-                TokenKind::IntLit { value: 0, suffix: Some("u8".to_string()) },
+                TokenKind::IntLit {
+                    value: 0,
+                    suffix: Some("u8".to_string())
+                },
                 TokenKind::SemiColon,
                 TokenKind::RBrace,
+                TokenKind::Eof,
+            ]
+        );
+    }
+
+    #[test]
+    fn test_lex_v0_comment() {
+        let source = r#"// This is a single line comment
+/* This is a simple block comment */
+/* This is a /* nested */ block comment */
+fn // comment in middle of line
+main() /* trailing comment */"#;
+
+        let mut lxr = Lexer::new(source);
+        let kinds = lxr
+            .tokenize()
+            .iter()
+            .map(|t| t.kind.clone())
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            kinds,
+            vec![
+                TokenKind::Fn,
+                TokenKind::Ident("main".to_string()),
+                TokenKind::LParen,
+                TokenKind::RParen,
                 TokenKind::Eof,
             ]
         );
