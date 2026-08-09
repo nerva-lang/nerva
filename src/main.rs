@@ -30,6 +30,11 @@ fn main() {
 
     let tokens = lxr.tokenize();
 
+    if diags.has_errors() {
+        diags.print(&source);
+        exit(1);
+    }
+
     for token in tokens {
         println!("{:?}", token.kind);
     }

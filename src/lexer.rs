@@ -120,21 +120,35 @@ impl<'a> Lexer<'a> {
                 }
             }
             '!' => {
-                if let Some('=') = self.peek() {
-                    self.advance();
-                    TokenKind::NotEq
-                } else {
-                    self.diagnostics.emit_error(format!("error, expected `=` after `!`, found `{}`", ch), Some(Span::new(start_pos, self.pos, self.line, start_col)));
-                    TokenKind::Err
+                match self.peek() {
+                    Some('=') => {
+                        self.advance();
+                        TokenKind::NotEq
+                    },
+                    Some(fch) => {
+                        self.diagnostics.emit_error(format!("error, expected `=` after `!`, found `{}`", fch), Some(Span::new(start_pos, self.pos, self.line, start_col)));
+                        TokenKind::Err
+                    },
+                    _ => {
+                        self.diagnostics.emit_error("error, expected `=` after `!`, found end of file", Some(Span::new(start_pos, self.pos, self.line, start_col)));
+                        TokenKind::Err
+                    }
                 }
             }
             '=' => {
-                if let Some('=') = self.peek() {
-                    self.advance();
-                    TokenKind::EqEq
-                } else {
-                    self.diagnostics.emit_error(format!("error, expected `=` after `=`, found `{}`", ch), Some(Span::new(start_pos, self.pos, self.line, start_col)));
-                    TokenKind::Err
+                match self.peek() {
+                    Some('=') => {
+                        self.advance();
+                        TokenKind::EqEq
+                    },
+                    Some(fch) => {
+                        self.diagnostics.emit_error(format!("error, expected `=` after `=`, found `{}`", fch), Some(Span::new(start_pos, self.pos, self.line, start_col)));
+                        TokenKind::Err
+                    },
+                    _ => {
+                        self.diagnostics.emit_error("error, expected `=` after `=`, found end of file", Some(Span::new(start_pos, self.pos, self.line, start_col)));
+                        TokenKind::Err
+                    }
                 }
             }
             '0'..='9' => self.parse_integer(ch),

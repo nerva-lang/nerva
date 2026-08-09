@@ -27,19 +27,19 @@ impl Diagnostic {
     }
 
     pub fn error(message: impl Into<String>, span: Option<Span>) -> Self {
-        Self::new(DiagnosticLevel::Error, message.into(), span)
+        Self::new(DiagnosticLevel::Error, message, span)
     }
 
     pub fn warning(message: impl Into<String>, span: Option<Span>) -> Self {
-        Self::new(DiagnosticLevel::Warning, message.into(), span)
+        Self::new(DiagnosticLevel::Warning, message, span)
     }
 
     pub fn note(message: impl Into<String>, span: Option<Span>) -> Self {
-        Self::new(DiagnosticLevel::Note, message.into(), span)
+        Self::new(DiagnosticLevel::Note, message, span)
     }
 
     pub fn help(message: impl Into<String>, span: Option<Span>) -> Self {
-        Self::new(DiagnosticLevel::Help, message.into(), span)
+        Self::new(DiagnosticLevel::Help, message, span)
     }
 }
 
