@@ -2,10 +2,13 @@ mod args;
 pub mod lexer;
 pub mod span;
 pub mod token;
+pub mod diagnostic;
 
 use clap::Parser;
 use std::fs;
 use std::process::exit;
+use crate::diagnostic::Diagnostics;
+use crate::lexer::Lexer;
 
 fn main() {
     let args = args::Args::parse();
@@ -22,10 +25,14 @@ fn main() {
         }
     };
 
-    let mut lxr = lexer::Lexer::new(&source);
+    let mut diags = Diagnostics::new();
+    let mut lxr = Lexer::new(&source, &mut diags);
+
     let tokens = lxr.tokenize();
 
     for token in tokens {
         println!("{:?}", token.kind);
     }
+
+    diags.print(&source);
 }

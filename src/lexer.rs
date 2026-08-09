@@ -1,4 +1,5 @@
 use crate::span::Span;
+use crate::diagnostic::Diagnostics;
 use crate::token::{Token, TokenKind};
 use std::iter::Peekable;
 use std::str::CharIndices;
@@ -10,16 +11,18 @@ pub struct Lexer<'a> {
     pos: usize,
     line: usize,
     col: usize,
+    diagnostics: &'a mut Diagnostics,
 }
 
 impl<'a> Lexer<'a> {
-    pub fn new(source: &'a str) -> Self {
+    pub fn new(source: &'a str, diagnostics: &'a mut Diagnostics) -> Self {
         Self {
             source,
             chars: source.char_indices().peekable(),
             pos: 0,
             line: 1,
             col: 0,
+            diagnostics,
         }
     }
 
@@ -76,7 +79,11 @@ impl<'a> Lexer<'a> {
                                     comment_depth += 1;
                                 }
                                 None => {
-                                    panic!("error, unterminated block comment");
+                                    self.diagnostics.emit_error("unterminated block comment", Some(Span::new(self.pos, self.pos, self.line, self.col)));
+                                    return Some(Token::new(
+                                        TokenKind::Err,
+                                        Span::new(self.pos, self.pos, self.line, self.col),
+                                    ));
                                 }
                                 _ => {
                                     self.advance();
@@ -117,7 +124,8 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     TokenKind::NotEq
                 } else {
-                    panic!("error, expected = after !, found {}", ch)
+                    self.diagnostics.emit_error(format!("error, expected `=` after `!`, found `{}`", ch), Some(Span::new(start_pos, self.pos, self.line, start_col)));
+                    TokenKind::Err
                 }
             }
             '=' => {
@@ -125,12 +133,16 @@ impl<'a> Lexer<'a> {
                     self.advance();
                     TokenKind::EqEq
                 } else {
-                    panic!("error, expected = after =, found {}", ch)
+                    self.diagnostics.emit_error(format!("error, expected `=` after `=`, found `{}`", ch), Some(Span::new(start_pos, self.pos, self.line, start_col)));
+                    TokenKind::Err
                 }
             }
             '0'..='9' => self.parse_integer(ch),
             'a'..='z' | 'A'..='Z' | '_' => self.parse_ident(ch),
-            _ => panic!("error, unknown character, {}", ch),
+            _ => {
+                self.diagnostics.emit_error(format!("unknown character, `{}`", ch), Some(Span::new(start_pos, self.pos, self.line, start_col)));
+                TokenKind::Err
+            }
         };
 
         let end_pos = self.pos;
@@ -220,31 +232,35 @@ impl<'a> Lexer<'a> {
     }
 
     fn parse_type_suffix(&mut self) -> Option<String> {
-        let mut suffix_str = None;
-
-        if let Some(ch) = self.peek() {
-            if ch == 'u' || ch == 'i' {
-                let suffix_start = self.pos;
-                while let Some(s_ch) = self.peek() {
-                    if s_ch.is_ascii_alphanumeric() {
-                        self.advance();
-                    } else {
-                        break;
-                    }
-                }
-                let suffix_end = self.pos;
-                suffix_str = Some(&self.source[suffix_start..suffix_end]);
-            }
+        let first = self.peek()?;
+        if first != 'u' && first != 'i' {
+            return None;
         }
 
-        match suffix_str {
-            Some(s) => match s {
-                "u8" | "u16" | "u32" | "u64" | "usize" | "i8" | "i16" | "i32" | "i64" | "isize" => {
-                    Some(s.to_string())
-                }
-                _ => panic!("invalid suffix: {}", s),
-            },
-            None => None,
+        let start_pos = self.pos;
+        let start_col = self.col;
+
+        while let Some(s_ch) = self.peek() {
+            if s_ch.is_ascii_alphanumeric() {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+        let end_pos = self.pos;
+
+        let span = Span::new(start_pos, end_pos, self.line, start_col);
+        let suffix_str = &self.source[start_pos..end_pos];
+
+        let valid_suffixes = [
+            "u8", "u16", "u32", "u64", "usize", "i8", "i16", "i32", "i64", "isize",
+        ];
+
+        if valid_suffixes.contains(&suffix_str) {
+            Some(suffix_str.to_string())
+        } else {
+            self.diagnostics.emit_error(format!("invalid suffix `{}`", suffix_str), Some(span));
+            None
         }
     }
 }
@@ -259,7 +275,8 @@ mod tests {
         let source = r#"fn main() -> u32 {
     return (10u32 + 20u32 == 30u32) + 0u8;
 }"#;
-        let mut lxr = Lexer::new(source);
+        let mut diags = Diagnostics::new();
+        let mut lxr = Lexer::new(source, &mut diags);
 
         let kinds = lxr
             .tokenize()
@@ -314,7 +331,9 @@ mod tests {
 fn // comment in middle of line
 main() /* trailing comment */"#;
 
-        let mut lxr = Lexer::new(source);
+        let mut diags = Diagnostics::new();
+        let mut lxr = Lexer::new(source, &mut diags);
+
         let kinds = lxr
             .tokenize()
             .iter()

@@ -37,6 +37,7 @@ pub enum TokenKind {
 
     // Control
     Eof,
+    Err
 }
 
 #[derive(Debug, Clone)]
