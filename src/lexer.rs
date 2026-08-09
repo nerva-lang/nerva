@@ -125,7 +125,7 @@ impl<'a> Lexer<'a> {
             if c == '\n' {
                 self.line += 1;
                 self.col = 0;
-            } else if c == '\r' {
+            } else if c != '\r' {
                 self.col += 1;
             }
         }
